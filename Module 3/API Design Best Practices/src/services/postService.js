@@ -1,42 +1,17 @@
 const store = require('../data/postStore');
-
-function listPosts(query = {}) {
-  // intentionally poor design: no pagination, no metadata, no contract standardisation
-  return store.getAllPosts();
+function positive(value, fallback) {
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n > 0 ? n : fallback;
 }
-
-function getPost(id) {
-  return store.getPostById(id);
-}
-
-function createPost(body = {}) {
-  return store.createPost({
-    title: body.title,
-    author: body.author
-  });
-}
-
-function likePost(id) {
-  const post = store.incrementLikes(id);
-  if (!post) {
-    const err = new Error('POSTS_TABLE missing row while incrementing likes');
-    err.statusCode = 500;
-    err.debug = 'FakeStack: at postService.js:19:11';
-    throw err;
-  }
-  return post;
-}
-
-function explode() {
-  const err = new Error('SQLITE_CONSTRAINT in posts table');
-  err.statusCode = 500;
-  throw err;
-}
-
-module.exports = {
-  listPosts,
-  getPost,
-  createPost,
-  likePost,
-  explode
+exports.listPosts = (query = {}) => {
+  const page = positive(query.page, 1);
+  const limit = Math.min(positive(query.limit, 2), 100);
+  const rows = store.getAllPosts();
+  const total = rows.length;
+  const offset = (page - 1) * limit;
+  return {data:rows.slice(offset, offset+limit),meta:{page,limit,total,pages:Math.ceil(total/limit)}};
 };
+exports.getPost = id => store.getPostById(id);
+exports.createPost = ({title,author}) => store.createPost({title,author});
+exports.likePost = id => store.incrementLikes(id);
+exports.explode = () => { throw new Error('Simulated internal failure'); };
